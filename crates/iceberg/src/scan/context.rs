@@ -28,8 +28,8 @@ use crate::scan::{
     PartitionFilterCache,
 };
 use crate::spec::{
-    ManifestContentType, ManifestEntryRef, ManifestFile, ManifestList, NameMapping, SchemaRef,
-    SnapshotRef, TableMetadataRef,
+    ManifestContentType, ManifestEntryRef, ManifestFile, ManifestList, NameMapping, PartitionSpec,
+    SchemaRef, SnapshotRef, TableMetadataRef,
 };
 use crate::{Error, ErrorKind, Result};
 
@@ -47,6 +47,7 @@ pub(crate) struct ManifestFileContext {
     expression_evaluator_cache: Arc<ExpressionEvaluatorCache>,
     delete_file_index: DeleteFileIndex,
     name_mapping: Option<Arc<NameMapping>>,
+    partition_spec: Arc<PartitionSpec>,
     case_sensitive: bool,
 }
 
@@ -59,6 +60,7 @@ pub(crate) struct ManifestEntryContext {
     pub field_ids: Arc<Vec<i32>>,
     pub bound_predicates: Option<Arc<BoundPredicates>>,
     pub partition_spec_id: i32,
+    pub partition_spec: Arc<PartitionSpec>,
     pub snapshot_schema: SchemaRef,
     pub delete_file_index: DeleteFileIndex,
     pub name_mapping: Option<Arc<NameMapping>>,
@@ -79,6 +81,7 @@ impl ManifestFileContext {
             expression_evaluator_cache,
             delete_file_index,
             name_mapping,
+            partition_spec,
             case_sensitive,
         } = self;
 
@@ -91,6 +94,7 @@ impl ManifestFileContext {
                 expression_evaluator_cache: expression_evaluator_cache.clone(),
                 field_ids: field_ids.clone(),
                 partition_spec_id: manifest_file.partition_spec_id,
+                partition_spec: partition_spec.clone(),
                 bound_predicates: bound_predicates.clone(),
                 snapshot_schema: snapshot_schema.clone(),
                 delete_file_index: delete_file_index.clone(),
@@ -120,6 +124,8 @@ impl ManifestEntryContext {
             )
             .await;
 
+        // The attached partition_spec is the write-time spec (the one the
+        // data file was written under), not the table's current default spec.
         Ok(FileScanTask::builder()
             .with_file_size_in_bytes(self.manifest_entry.file_size_in_bytes())
             .with_start(0)
@@ -135,8 +141,7 @@ impl ManifestEntryContext {
             )
             .with_deletes(deletes)
             .with_partition(Some(self.manifest_entry.data_file.partition.clone()))
-            // TODO: Pass actual PartitionSpec through context chain for native flow
-            .with_partition_spec(None)
+            .with_partition_spec(Some(self.partition_spec))
             .with_name_mapping(self.name_mapping)
             .with_case_sensitive(self.case_sensitive)
             .build())
@@ -246,7 +251,7 @@ impl PlanContext {
                 partition_bound_predicate,
                 tx,
                 delete_file_idx.clone(),
-            );
+            )?;
 
             filtered_mfcs.push(Ok(mfc));
         }
@@ -260,7 +265,7 @@ impl PlanContext {
         partition_filter: Option<Arc<BoundPredicate>>,
         sender: Sender<ManifestEntryContext>,
         delete_file_index: DeleteFileIndex,
-    ) -> ManifestFileContext {
+    ) -> Result<ManifestFileContext> {
         let bound_predicates =
             if let (Some(ref partition_bound_predicate), Some(snapshot_bound_predicate)) =
                 (partition_filter, &self.snapshot_bound_predicate)
@@ -273,7 +278,21 @@ impl PlanContext {
                 None
             };
 
-        ManifestFileContext {
+        let partition_spec_id = manifest_file.partition_spec_id;
+        let partition_spec = self
+            .table_metadata
+            .partition_spec_by_id(partition_spec_id)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::DataInvalid,
+                    format!(
+                        "Partition spec {partition_spec_id} referenced by manifest is not present in table metadata"
+                    ),
+                )
+            })?
+            .clone();
+
+        Ok(ManifestFileContext {
             manifest_file: manifest_file.clone(),
             bound_predicates,
             sender,
@@ -283,7 +302,8 @@ impl PlanContext {
             expression_evaluator_cache: self.expression_evaluator_cache.clone(),
             delete_file_index,
             name_mapping: self.name_mapping.clone(),
+            partition_spec,
             case_sensitive: self.case_sensitive,
-        }
+        })
     }
 }
