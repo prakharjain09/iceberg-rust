@@ -1497,8 +1497,11 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_open_parquet_no_deletions() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // Use an unpartitioned fixture so column "x" is read from the data file
+        // rather than substituted with an identity-partition constant. The
+        // assertions here target file-reading semantics, not partition behavior.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Create table scan for current snapshot and plan files
         let table_scan = fixture
@@ -1520,8 +1523,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_open_parquet_no_deletions_by_separate_reader() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Create table scan for current snapshot and plan files
         let table_scan = fixture
@@ -1568,8 +1573,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_open_parquet_with_projection() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Create table scan for current snapshot and plan files
         let table_scan = fixture
@@ -1605,8 +1612,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_filter_on_arrow_lt() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Filter: y < 3
         let mut builder = fixture.table.scan();
@@ -1633,8 +1642,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_filter_on_arrow_gt_eq() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Filter: y >= 5
         let mut builder = fixture.table.scan();
@@ -1799,8 +1810,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_filter_on_arrow_lt_and_gt() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Filter: y < 5 AND z >= 4
         let mut builder = fixture.table.scan();
@@ -1835,8 +1848,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_filter_on_arrow_lt_or_gt() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Filter: y < 5 AND z >= 4
         let mut builder = fixture.table.scan();
@@ -2027,8 +2042,10 @@ pub mod tests {
     async fn test_select_with_file_column() {
         use arrow_array::cast::AsArray;
 
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Select regular columns plus the _file column
         let table_scan = fixture
@@ -2247,8 +2264,10 @@ pub mod tests {
 
     #[tokio::test]
     async fn test_select_with_repeated_column_names() {
-        let mut fixture = TableTestFixture::new();
-        fixture.setup_manifest_files().await;
+        // See test_open_parquet_no_deletions for why this uses the
+        // unpartitioned fixture.
+        let mut fixture = TableTestFixture::new_unpartitioned();
+        fixture.setup_unpartitioned_manifest_files().await;
 
         // Select with repeated column names - both regular columns and virtual columns
         // Repeated columns should appear multiple times in the result (duplicates are allowed)
